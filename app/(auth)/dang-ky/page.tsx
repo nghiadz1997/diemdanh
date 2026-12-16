@@ -44,6 +44,7 @@ export default function RegisterPage() {
   const [placeOfBirth, setPlaceOfBirth] = useState('');
   const [hometown, setHometown] = useState('');
   const [permanentAddress, setPermanentAddress] = useState('');
+  const [note, setNote] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -168,6 +169,7 @@ export default function RegisterPage() {
         placeOfBirth: placeOfBirth.trim() || null,
         hometown: hometown.trim() || null,
         permanentAddress: permanentAddress.trim() || null,
+        note: note.trim() || null,
         role: 'student',
         joinedAt: serverTimestamp(),
         active: true,
@@ -210,6 +212,7 @@ export default function RegisterPage() {
         setPlaceOfBirth('');
         setHometown('');
         setPermanentAddress('');
+      setNote('');
       }
     } catch (err: any) {
       console.error('Lỗi đăng ký sinh viên:', err);
@@ -498,6 +501,20 @@ export default function RegisterPage() {
                     onChange={(e) => setPermanentAddress(e.target.value)}
                     placeholder="Địa chỉ thường trú theo sổ hộ khẩu/CCCD"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all font-medium"
+                  />
+                </div>
+
+                {/* Ghi chú */}
+                <div className="sm:col-span-3">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                    Ghi chú
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Ghi chú thêm (không bắt buộc)..."
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all font-medium resize-none"
                   />
                 </div>
               </div>

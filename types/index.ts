@@ -16,6 +16,7 @@ export interface UserProfile {
   hometown?: string; // Quê Quán
   permanentAddress?: string; // Hộ Khẩu Thường Trú
   cccd?: string; // Số CCCD
+  note?: string; // Ghi chú
   role: UserRole;
   active: boolean;
   mustChangePassword: boolean;
@@ -52,6 +53,7 @@ export interface ClassMember {
   permanentAddress?: string; // Hộ Khẩu Thường Trú
   cccd?: string; // Số CCCD
   phone?: string;
+  note?: string; // Ghi chú
   role: 'student' | 'teacher';
   joinedAt: any;
   active: boolean;

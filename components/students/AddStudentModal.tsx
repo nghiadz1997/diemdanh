@@ -31,6 +31,7 @@ export function AddStudentModal({
   const [placeOfBirth, setPlaceOfBirth] = useState('');
   const [hometown, setHometown] = useState('');
   const [permanentAddress, setPermanentAddress] = useState('');
+  const [note, setNote] = useState('');
   const [email, setEmail] = useState('');
   const [classId, setClassId] = useState('');
   const [password, setPassword] = useState('');
@@ -184,6 +185,7 @@ export function AddStudentModal({
         placeOfBirth: placeOfBirth.trim(),
         hometown: hometown.trim(),
         permanentAddress: permanentAddress.trim(),
+        note: note.trim(),
         active: true,
         joinedAt: serverTimestamp(),
       });
@@ -205,6 +207,7 @@ export function AddStudentModal({
       setPlaceOfBirth('');
       setHometown('');
       setPermanentAddress('');
+      setNote('');
       setEmail('');
       setPassword('');
       setIsEmailCustomized(false);
@@ -371,6 +374,20 @@ export function AddStudentModal({
               onChange={(e) => setPermanentAddress(e.target.value)}
               placeholder="Ví dụ: 123 Nguyễn Văn Cừ, P.4, Q.5, TP.HCM"
               className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+            />
+          </div>
+
+          {/* GHI CHÚ */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              Ghi chú
+            </label>
+            <textarea
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Ghi chú thêm về sinh viên (không bắt buộc)..."
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all resize-none"
             />
           </div>
 

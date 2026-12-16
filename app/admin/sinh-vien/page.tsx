@@ -48,6 +48,7 @@ export default function StudentManagementPage() {
   const [editPlaceOfBirth, setEditPlaceOfBirth] = useState('');
   const [editHometown, setEditHometown] = useState('');
   const [editPermanentAddress, setEditPermanentAddress] = useState('');
+  const [editNote, setEditNote] = useState('');
   const [editClassId, setEditClassId] = useState('');
   const [editActive, setEditActive] = useState(true);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -108,6 +109,7 @@ export default function StudentManagementPage() {
     setEditPlaceOfBirth(student.placeOfBirth || '');
     setEditHometown(student.hometown || '');
     setEditPermanentAddress(student.permanentAddress || '');
+    setEditNote(student.note || '');
     setEditClassId(student.classIds?.[0] || '');
     setEditActive(student.active !== false);
   };
@@ -154,6 +156,7 @@ export default function StudentManagementPage() {
             placeOfBirth: editPlaceOfBirth.trim(),
             hometown: editHometown.trim(),
             permanentAddress: editPermanentAddress.trim(),
+            note: editNote.trim(),
             active: editActive,
           });
         } catch {
@@ -186,6 +189,7 @@ export default function StudentManagementPage() {
             placeOfBirth: editPlaceOfBirth.trim(),
             hometown: editHometown.trim(),
             permanentAddress: editPermanentAddress.trim(),
+            note: editNote.trim(),
             active: editActive,
             joinedAt: serverTimestamp(),
           });
@@ -296,6 +300,7 @@ export default function StudentManagementPage() {
         'Nơi sinh': s.placeOfBirth || '',
         'Quê quán': s.hometown || '',
         'Hộ khẩu thường trú': s.permanentAddress || '',
+        'Ghi chú': s.note || '',
         'Trạng thái': s.active !== false ? 'Đang hoạt động' : 'Đã vô hiệu hoá',
       }));
 
@@ -483,8 +488,13 @@ export default function StudentManagementPage() {
                         '--'
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600 max-w-[180px] truncate" title={s.permanentAddress}>
-                      {s.permanentAddress || '--'}
+                    <td className="px-4 py-3.5 text-slate-600 max-w-[180px]" title={s.permanentAddress}>
+                      <div className="truncate">{s.permanentAddress || '--'}</div>
+                      {s.note && (
+                        <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2 py-0.5 mt-1 truncate" title={s.note}>
+                          Ghi chú: {s.note}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-slate-700">
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 text-slate-800 rounded-xl text-xs font-semibold">
@@ -678,6 +688,17 @@ export default function StudentManagementPage() {
                   onChange={(e) => setEditPermanentAddress(e.target.value)}
                   placeholder="Ví dụ: 123 Nguyễn Văn Cừ, P.4, Q.5, TP.HCM"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs focus:bg-white focus:border-indigo-600 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Ghi chú</label>
+                <textarea
+                  rows={2}
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="Nhập ghi chú thêm về sinh viên (ví dụ: bảo lưu, học lại, hoàn cảnh...)"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs focus:bg-white focus:border-indigo-600 outline-none resize-none"
                 />
               </div>
 
