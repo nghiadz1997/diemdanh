@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getClasses, createClass, deleteClass } from '@/services/classService';
+import { getClasses, createClass, deleteClass, updateClass } from '@/services/classService';
 import { getTeachers } from '@/services/studentService';
 import { ClassItem, UserProfile } from '@/types';
 import {
@@ -16,6 +16,7 @@ import {
   QrCode,
   Trash2,
   AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -86,6 +87,23 @@ export default function ClassManagementPage() {
     }
   };
 
+  const handleToggleCompleted = async (c: ClassItem) => {
+    const nextCompleted = !c.completed;
+    try {
+      await updateClass(c.id, { completed: nextCompleted });
+      setClasses((prev) =>
+        prev.map((item) => (item.id === c.id ? { ...item, completed: nextCompleted } : item))
+      );
+      toast.success(
+        nextCompleted
+          ? `Đã đánh dấu lớp "${c.className}" là Đã học xong (ẩn khỏi form tạo tài khoản)`
+          : `Đã mở lại lớp "${c.className}"`
+      );
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể cập nhật trạng thái lớp học');
+    }
+  };
+
   const filteredClasses = classes.filter(
     (c) =>
       c.classCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -150,9 +168,17 @@ export default function ClassManagementPage() {
                   <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors flex items-center justify-center font-bold text-sm">
                     {c.classCode.substring(0, 3)}
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
-                    {c.classCode}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {c.completed && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Đã học xong
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
+                      {c.classCode}
+                    </span>
+                  </div>
                 </div>
 
                 <h3 className="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors line-clamp-1">
@@ -185,6 +211,18 @@ export default function ClassManagementPage() {
                   <span>Chi tiết</span>
                   <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => handleToggleCompleted(c)}
+                  title={c.completed ? 'Bỏ đánh dấu đã học xong' : 'Đánh dấu đã học xong'}
+                  className={`p-2.5 rounded-xl transition-all cursor-pointer ${
+                    c.completed
+                      ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+                      : 'bg-slate-100 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setClassToDelete(c)}

@@ -34,6 +34,7 @@ export interface ClassItem {
   teacherIds: string[];
   studentCount: number;
   active: boolean;
+  completed?: boolean;
   createdAt: any;
   updatedAt: any;
 }

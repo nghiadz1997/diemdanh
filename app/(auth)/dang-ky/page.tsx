@@ -51,7 +51,7 @@ export default function RegisterPage() {
     async function fetchClasses() {
       try {
         const list = await getClasses();
-        const activeList = list.filter((c) => c.active !== false);
+        const activeList = list.filter((c) => c.active !== false && !c.completed);
         setClasses(activeList);
         if (activeList.length > 0) {
           setClassId(activeList[0].id);

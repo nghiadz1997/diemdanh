@@ -414,7 +414,9 @@ export function AddStudentModal({
               required
             >
               <option value="">-- Chọn lớp học --</option>
-              {classes.map((c) => (
+              {classes
+                .filter((c) => c.active !== false && !c.completed)
+                .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.classCode} - {c.className}
                 </option>
