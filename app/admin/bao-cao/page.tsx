@@ -5,7 +5,8 @@ import { getStudents } from '@/services/studentService';
 import { getClasses } from '@/services/classService';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { UserProfile, ClassItem, AttendanceRecord } from '@/types';
+import { UserProfile, ClassItem, AttendanceRecord, LessonSession } from '@/types';
+import { formatDate } from '@/lib/utils';
 import { Download, Loader2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -14,20 +15,24 @@ export default function AdminReportsPage() {
   const [students, setStudents] = useState<UserProfile[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [sessions, setSessions] = useState<LessonSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedSessionId, setSelectedSessionId] = useState('');
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [sList, cList, aSnap] = await Promise.all([
+        const [sList, cList, aSnap, sessSnap] = await Promise.all([
           getStudents(),
           getClasses(),
           getDocs(collection(db, 'attendance')),
+          getDocs(collection(db, 'sessions')),
         ]);
         setStudents(sList);
         setClasses(cList);
         setAttendance(aSnap.docs.map((d) => d.data() as AttendanceRecord));
+        setSessions(sessSnap.docs.map((d) => ({ id: d.id, ...d.data() } as LessonSession)));
       } catch (err) {
         console.error(err);
       } finally {
@@ -37,15 +42,27 @@ export default function AdminReportsPage() {
     loadData();
   }, []);
 
+  const classSessions = sessions.filter((sess) =>
+    selectedClassId ? sess.classId === selectedClassId : true
+  );
+
   const reportRows = students
     .filter((s) => (selectedClassId ? s.classIds?.includes(selectedClassId) : true))
     .map((s) => {
-      const studentAtt = attendance.filter((a) => a.userId === s.uid);
-      const totalSessions = studentAtt.length || 1;
+      const studentAtt = attendance.filter((a) => {
+        const matchStudent =
+          a.userId === s.uid ||
+          (a.studentCode && s.studentCode && a.studentCode.toUpperCase() === s.studentCode.toUpperCase());
+        const matchSession = selectedSessionId ? a.sessionId === selectedSessionId : true;
+        return matchStudent && matchSession;
+      });
+      const totalSessions = selectedSessionId ? 1 : (studentAtt.length || 1);
       const present = studentAtt.filter((a) => a.status === 'present').length;
       const late = studentAtt.filter((a) => a.status === 'late').length;
       const excused = studentAtt.filter((a) => a.status === 'excused').length;
-      const absent = studentAtt.filter((a) => a.status === 'absent').length;
+      const absent = selectedSessionId
+        ? (present + late + excused === 0 ? 1 : studentAtt.filter((a) => a.status === 'absent').length)
+        : studentAtt.filter((a) => a.status === 'absent').length;
       const rate = Math.round(((present + late) / totalSessions) * 100);
 
       const targetClass = classes.find((c) => s.classIds?.includes(c.id));
@@ -79,7 +96,11 @@ export default function AdminReportsPage() {
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'BaoCaoChuyenCan');
-    XLSX.writeFile(wb, 'Bao_cao_chuyen_can_' + Date.now() + '.xlsx');
+    const selectedSess = sessions.find((sess) => sess.id === selectedSessionId);
+    const filePrefix = selectedSess
+      ? `Bao_cao_${selectedSess.title.replace(/[^a-zA-Z0-9À-ỹ_-]/g, '_').slice(0, 30)}_`
+      : 'Bao_cao_chuyen_can_';
+    XLSX.writeFile(wb, filePrefix + Date.now() + '.xlsx');
     toast.success('Đã tải xuống tệp báo cáo Excel');
   };
 
@@ -104,17 +125,34 @@ export default function AdminReportsPage() {
         </button>
       </div>
 
-      <div className="bg-white p-4 rounded-3xl shadow-card border border-slate-200/80 flex items-center gap-3">
+      <div className="bg-white p-4 rounded-3xl shadow-card border border-slate-200/80 flex flex-wrap items-center gap-3">
         <span className="text-xs font-bold text-slate-600">Lọc theo lớp:</span>
         <select
           value={selectedClassId}
-          onChange={(e) => setSelectedClassId(e.target.value)}
+          onChange={(e) => {
+            setSelectedClassId(e.target.value);
+            setSelectedSessionId('');
+          }}
           className="py-2 px-3 bg-slate-50 border rounded-xl text-xs font-medium text-slate-700"
         >
           <option value="">Tất cả các lớp học</option>
           {classes.map((c) => (
             <option key={c.id} value={c.id}>
               {c.classCode} - {c.className}
+            </option>
+          ))}
+        </select>
+
+        <span className="text-xs font-bold text-slate-600 sm:ml-2">Lọc theo buổi học:</span>
+        <select
+          value={selectedSessionId}
+          onChange={(e) => setSelectedSessionId(e.target.value)}
+          className="py-2 px-3 bg-slate-50 border rounded-xl text-xs font-medium text-slate-700 max-w-xs"
+        >
+          <option value="">Tất cả các buổi học (Tổng hợp)</option>
+          {classSessions.map((sess) => (
+            <option key={sess.id} value={sess.id}>
+              {sess.title} ({formatDate(sess.date, 'dd/MM/yyyy')})
             </option>
           ))}
         </select>

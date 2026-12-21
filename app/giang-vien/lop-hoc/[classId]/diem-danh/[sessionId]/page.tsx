@@ -14,7 +14,9 @@ import {
   ArrowLeft,
   Loader2,
   Trash2,
+  Download,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import Link from 'next/link';
 import { toast } from 'sonner';
 
@@ -214,6 +216,55 @@ export default function TeacherAttendanceDashboardPage() {
     }
   };
 
+  const handleExportSessionExcel = () => {
+    if (allRows.length === 0) {
+      toast.info('Chưa có dữ liệu sinh viên trong buổi học này để xuất Excel');
+      return;
+    }
+
+    const statusLabelMap: Record<string, string> = {
+      present: 'Có mặt',
+      late: 'Đi trễ',
+      excused: 'Có phép',
+      absent: 'Vắng mặt',
+    };
+
+    const exportData = allRows.map((r, idx) => ({
+      'STT': idx + 1,
+      'Mã SV': r.member.studentCode || r.member.user?.studentCode || r.record?.studentCode || '--',
+      'Họ và tên': r.member.fullName || r.member.user?.fullName || r.record?.studentName || 'Sinh viên',
+      'Giới tính': r.member.gender || r.member.user?.gender || (r.record as any)?.gender || 'Nam',
+      'Ngày sinh': r.member.dateOfBirth || r.member.user?.dateOfBirth || (r.record as any)?.dateOfBirth || '--',
+      'Số điện thoại': r.member.phone || r.member.user?.phone || (r.record as any)?.phone || '--',
+      'Lớp': classData?.className || classData?.classCode || '',
+      'Buổi học': sessionData?.title || '',
+      'Ngày học': sessionData ? formatDate(sessionData.date, 'dd/MM/yyyy') : '',
+      'Trạng thái': statusLabelMap[r.status] || r.status,
+      'Thời gian ghi nhận': r.checkInTime ? formatDate(r.checkInTime, 'HH:mm:ss dd/MM/yyyy') : '--',
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    ws['!cols'] = [
+      { wch: 6 },
+      { wch: 15 },
+      { wch: 25 },
+      { wch: 10 },
+      { wch: 14 },
+      { wch: 15 },
+      { wch: 22 },
+      { wch: 25 },
+      { wch: 14 },
+      { wch: 14 },
+      { wch: 22 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'DiemDanhBuoiHoc');
+    const safeClass = (classData?.classCode || 'Lop').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeTitle = (sessionData?.title || 'BuoiHoc').replace(/[^a-zA-Z0-9À-ỹ_-]/g, '_').slice(0, 30);
+    XLSX.writeFile(wb, `Diem_danh_${safeClass}_${safeTitle}.xlsx`);
+    toast.success('Đã xuất file Excel riêng cho buổi học này!');
+  };
+
   if (loading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-slate-400">
@@ -247,7 +298,15 @@ export default function TeacherAttendanceDashboardPage() {
               Bảng điểm danh: {sessionData?.title}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleExportSessionExcel}
+              className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-2xl shadow-sm flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            >
+              <Download className="w-4 h-4" />
+              <span>Xuất Excel buổi này</span>
+            </button>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               Dữ liệu Realtime
