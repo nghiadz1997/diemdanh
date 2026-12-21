@@ -31,6 +31,7 @@ import {
   QrCode,
   Zap,
   AlertTriangle,
+  Search,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -51,6 +52,7 @@ export default function ClassDetailPage() {
   const [deletingClass, setDeletingClass] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+  const [studentSearch, setStudentSearch] = useState('');
 
   // Phiên điểm danh đang mở & Mã điểm danh 6 số
   const [activeSession, setActiveSession] = useState<LessonSession | null>(null);
@@ -493,12 +495,56 @@ export default function ClassDetailPage() {
         </div>
       )}
 
-      {activeTab === 'students' && (
+      {activeTab === 'students' && (() => {
+        const q = studentSearch.toLowerCase().trim();
+        const filteredMembers = members.filter((m) => {
+          if (!q) return true;
+          const fullName = (m.fullName || m.user?.fullName || '').toLowerCase();
+          const code = (m.studentCode || m.user?.studentCode || '').toLowerCase();
+          const cccd = (m.cccd || m.user?.cccd || '').toLowerCase();
+          const phone = (m.phone || m.user?.phone || '').toLowerCase();
+          return fullName.includes(q) || code.includes(q) || cccd.includes(q) || phone.includes(q);
+        });
+
+        return (
         <div className="bg-white rounded-3xl shadow-card border border-slate-200/80 overflow-hidden">
+          {members.length > 0 && (
+            <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  placeholder="Tìm theo tên sinh viên, MSSV, CCCD hoặc SĐT..."
+                  className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+                />
+                {studentSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setStudentSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    title="Xóa tìm kiếm"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <span className="text-xs font-semibold text-slate-500">
+                Hiển thị <strong className="text-slate-800">{filteredMembers.length}</strong> / {members.length} sinh viên
+              </span>
+            </div>
+          )}
+
           {members.length === 0 ? (
             <div className="py-16 text-center text-slate-400">
               <Users className="w-12 h-12 mx-auto text-slate-300 mb-2" />
               <p className="text-sm font-semibold text-slate-600">Chưa có sinh viên trong lớp</p>
+            </div>
+          ) : filteredMembers.length === 0 ? (
+            <div className="py-14 text-center text-slate-400">
+              <Search className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+              <p className="text-sm font-semibold text-slate-600">Không tìm thấy sinh viên phù hợp với "{studentSearch}"</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -518,7 +564,7 @@ export default function ClassDetailPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {members.map((m, index) => (
+                  {filteredMembers.map((m, index) => (
                     <tr key={m.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="px-3 py-3.5 text-center font-bold text-slate-400">
                         {index + 1}
@@ -594,7 +640,8 @@ export default function ClassDetailPage() {
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {activeTab === 'sessions' && (
         <div className="space-y-4">
