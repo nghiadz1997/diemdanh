@@ -227,10 +227,23 @@ export function PublicAttendanceForm({ onSwitchToQuiz }: { onSwitchToQuiz?: () =
         studentUid = `sv_${cleanStudentCode.toLowerCase()}`;
       }
 
-      // Tự động ghi nhận/cập nhật sinh viên vào thành viên lớp
+      // Tự động ghi nhận/cập nhật sinh viên vào thành viên lớp (tránh tạo bản ghi trùng lặp)
       try {
-        const memberKey = `${classId}_${studentUid}`;
-        const memRef = doc(db, 'classMembers', memberKey);
+        const existingMemSnap = await getDocs(
+          query(collection(db, 'classMembers'), where('classId', '==', classId))
+        );
+        const alreadyInClass = existingMemSnap.docs.find((d) => {
+          const data = d.data();
+          return (
+            (data.studentCode && data.studentCode.toUpperCase() === cleanStudentCode) ||
+            (data.userId && data.userId === studentUid)
+          );
+        });
+
+        const memRef = alreadyInClass
+          ? doc(db, 'classMembers', alreadyInClass.id)
+          : doc(db, 'classMembers', `${classId}_${studentUid}`);
+
         await setDoc(
           memRef,
           {
@@ -254,10 +267,26 @@ export function PublicAttendanceForm({ onSwitchToQuiz }: { onSwitchToQuiz?: () =
         console.warn('Tự động ghi nhận thành viên lớp:', memErr);
       }
 
-      // 4. KIỂM TRA ĐÃ ĐIỂM DANH CHƯA
+      // 4. KIỂM TRA ĐÃ ĐIỂM DANH CHƯA (Kiểm tra toàn diện theo cả MSSV, userId và sessionId)
       const attendanceDocId = `${targetSession.id}_${cleanStudentCode}`;
       const attRef = doc(db, 'attendance', attendanceDocId);
-      const existingAtt = await getDoc(attRef);
+      const [existingAttByCode, existingAttByUid, sessionAttSnap] = await Promise.all([
+        getDoc(attRef),
+        studentUid ? getDoc(doc(db, 'attendance', `${targetSession.id}_${studentUid}`)) : Promise.resolve(null),
+        getDocs(query(collection(db, 'attendance'), where('sessionId', '==', targetSession.id))),
+      ]);
+
+      const matchedAttDoc =
+        (existingAttByCode.exists() ? existingAttByCode : null) ||
+        (existingAttByUid && existingAttByUid.exists() ? existingAttByUid : null) ||
+        sessionAttSnap.docs.find((d) => {
+          const data = d.data();
+          return (
+            (data.studentCode && data.studentCode.toUpperCase() === cleanStudentCode) ||
+            (studentUid && (data.userId === studentUid || data.studentId === studentUid))
+          );
+        }) ||
+        null;
 
       const checkInTimeStr = new Date().toLocaleTimeString('vi-VN', {
         hour: '2-digit',
@@ -268,8 +297,8 @@ export function PublicAttendanceForm({ onSwitchToQuiz }: { onSwitchToQuiz?: () =
         year: 'numeric',
       });
 
-      if (existingAtt.exists()) {
-        const existingData = existingAtt.data();
+      if (matchedAttDoc) {
+        const existingData = matchedAttDoc.data() || {};
         setResult({
           studentName: existingData.studentName || finalFullName,
           studentCode: cleanStudentCode,
@@ -283,11 +312,11 @@ export function PublicAttendanceForm({ onSwitchToQuiz }: { onSwitchToQuiz?: () =
           className: classDoc?.className || 'Lớp học',
           classCode: classDoc?.classCode || '',
           sessionTitle: targetSession.title || 'Buổi học',
-          checkInTime: existingData.checkInTime || checkInTimeStr,
+          checkInTime: existingData.checkInTimeStr || (typeof existingData.checkInTime === 'string' ? existingData.checkInTime : checkInTimeStr),
           alreadyMarked: true,
         });
 
-        toast.info(`Bạn đã điểm danh buổi học này rồi (${existingData.checkInTime || checkInTimeStr})`);
+        toast.warning(`Bạn đã điểm danh buổi học này rồi! Không thể điểm danh lại.`);
         setSubmitting(false);
         return;
       }

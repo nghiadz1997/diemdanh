@@ -76,10 +76,23 @@ export default function TeacherAttendanceDashboardPage() {
     return () => unsubscribe();
   }, [sessionId]);
 
-  const studentRows = members.map((m) => {
+  // Khử trùng lặp thành viên lớp theo MSSV hoặc userId (tránh đếm trùng do dữ liệu cũ)
+  const uniqueMembers: ClassMember[] = [];
+  const seenMemberKeys = new Set<string>();
+  for (const m of members) {
+    const codeKey = (m.studentCode || m.user?.studentCode || '').trim().toUpperCase();
+    const uidKey = (m.userId || '').trim();
+    const key = codeKey || uidKey || m.id;
+    if (seenMemberKeys.has(key)) continue;
+    seenMemberKeys.add(key);
+    uniqueMembers.push(m);
+  }
+
+  const studentRows = uniqueMembers.map((m) => {
+    const mCode = (m.studentCode || m.user?.studentCode || '').trim().toUpperCase();
     const record = attendanceRecords.find(
       (a) =>
-        (a.studentCode && m.studentCode && a.studentCode.toUpperCase() === m.studentCode.toUpperCase()) ||
+        (a.studentCode && mCode && a.studentCode.trim().toUpperCase() === mCode) ||
         (a.userId && a.userId === m.userId)
     );
     return {
@@ -91,16 +104,22 @@ export default function TeacherAttendanceDashboardPage() {
     };
   });
 
-  // Tìm các sinh viên điểm danh qua cổng mà chưa có trong danh sách thành viên ban đầu
-  const existingCodes = new Set(members.map((m) => m.studentCode?.toUpperCase()).filter(Boolean));
-  const existingUids = new Set(members.map((m) => m.userId).filter(Boolean));
+  // Tìm các sinh viên điểm danh qua cổng mà chưa có trong danh sách thành viên ban đầu (khử trùng lặp)
+  const existingCodes = new Set(uniqueMembers.map((m) => (m.studentCode || m.user?.studentCode || '').trim().toUpperCase()).filter(Boolean));
+  const existingUids = new Set(uniqueMembers.map((m) => m.userId).filter(Boolean));
+  const seenExtraKeys = new Set<string>();
 
   const extraRows = attendanceRecords
-    .filter(
-      (a) =>
-        (!a.studentCode || !existingCodes.has(a.studentCode.toUpperCase())) &&
-        (!a.userId || !existingUids.has(a.userId))
-    )
+    .filter((a) => {
+      const aCode = (a.studentCode || '').trim().toUpperCase();
+      if ((aCode && existingCodes.has(aCode)) || (a.userId && existingUids.has(a.userId))) {
+        return false;
+      }
+      const key = aCode || a.userId || a.id;
+      if (seenExtraKeys.has(key)) return false;
+      seenExtraKeys.add(key);
+      return true;
+    })
     .map((a) => ({
       member: {
         id: a.id,

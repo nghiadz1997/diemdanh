@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   addDoc,
+  setDoc,
   updateDoc,
   query,
   where,
@@ -107,12 +108,21 @@ export async function updateManualAttendance(params: {
   markedBy: string;
   note?: string;
 }): Promise<void> {
-  const attendanceId = `${params.sessionId}_${params.userId}`;
-  const attRef = doc(db, 'attendance', attendanceId);
-  const attSnap = await getDoc(attRef);
+  const cleanCode = (params.studentCode || '').trim().toUpperCase();
+  const sessAttSnap = await getDocs(
+    query(collection(db, 'attendance'), where('sessionId', '==', params.sessionId))
+  );
 
-  if (attSnap.exists()) {
-    await updateDoc(attRef, {
+  const existingDoc = sessAttSnap.docs.find((d) => {
+    const data = d.data();
+    return (
+      (cleanCode && data.studentCode && data.studentCode.toUpperCase() === cleanCode) ||
+      (params.userId && (data.userId === params.userId || data.studentId === params.userId))
+    );
+  });
+
+  if (existingDoc) {
+    await updateDoc(existingDoc.ref, {
       status: params.status,
       method: 'manual',
       markedBy: params.markedBy,
@@ -120,11 +130,12 @@ export async function updateManualAttendance(params: {
       updatedAt: serverTimestamp(),
     });
   } else {
-    await addDoc(collection(db, 'attendance'), {
+    const attendanceId = `${params.sessionId}_${cleanCode || params.userId}`;
+    await setDoc(doc(db, 'attendance', attendanceId), {
       sessionId: params.sessionId,
       classId: params.classId,
       userId: params.userId,
-      studentCode: params.studentCode,
+      studentCode: cleanCode || params.studentCode,
       studentName: params.studentName || '',
       status: params.status,
       checkInTime: serverTimestamp(),
