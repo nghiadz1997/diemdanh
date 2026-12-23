@@ -10,7 +10,7 @@ import {
   closeAttendanceSession,
 } from '@/services/attendanceService';
 import { ClassItem, ClassMember, LessonSession, AssignmentItem, AssignmentAttachment } from '@/types';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { formatDate } from '@/lib/utils';
 import {
@@ -32,6 +32,7 @@ import {
   Zap,
   AlertTriangle,
   Search,
+  Pencil,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -53,6 +54,20 @@ export default function ClassDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [studentSearch, setStudentSearch] = useState('');
+
+  // Modal chỉnh sửa sinh viên trong lớp
+  const [editingMember, setEditingMember] = useState<ClassMember | null>(null);
+  const [editStudentCode, setEditStudentCode] = useState('');
+  const [editFullName, setEditFullName] = useState('');
+  const [editGender, setEditGender] = useState<'Nam' | 'Nữ' | 'Khác'>('Nam');
+  const [editDateOfBirth, setEditDateOfBirth] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editCccd, setEditCccd] = useState('');
+  const [editPlaceOfBirth, setEditPlaceOfBirth] = useState('');
+  const [editHometown, setEditHometown] = useState('');
+  const [editPermanentAddress, setEditPermanentAddress] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [savingMember, setSavingMember] = useState(false);
 
   // Phiên điểm danh đang mở & Mã điểm danh 6 số
   const [activeSession, setActiveSession] = useState<LessonSession | null>(null);
@@ -237,6 +252,75 @@ export default function ClassDetailPage() {
   useEffect(() => {
     if (classId) fetchData();
   }, [classId]);
+
+  const handleOpenEditMember = (m: ClassMember) => {
+    setEditingMember(m);
+    setEditStudentCode(m.studentCode || m.user?.studentCode || '');
+    setEditFullName(m.fullName || m.user?.fullName || '');
+    setEditGender(((m.gender || m.user?.gender) as any) || 'Nam');
+    setEditDateOfBirth(m.dateOfBirth || m.user?.dateOfBirth || '');
+    setEditPhone(m.phone || m.user?.phone || '');
+    setEditCccd(m.cccd || m.user?.cccd || '');
+    setEditPlaceOfBirth(m.placeOfBirth || m.user?.placeOfBirth || '');
+    setEditHometown(m.hometown || m.user?.hometown || '');
+    setEditPermanentAddress(m.permanentAddress || m.user?.permanentAddress || '');
+    setEditNote(m.note || m.user?.note || '');
+  };
+
+  const handleSaveEditMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember) return;
+    if (!editFullName.trim() || !editStudentCode.trim()) {
+      toast.error('Vui lòng nhập đầy đủ Mã sinh viên và Họ tên');
+      return;
+    }
+
+    setSavingMember(true);
+    try {
+      const updatedFields = {
+        studentCode: editStudentCode.trim().toUpperCase(),
+        fullName: editFullName.trim(),
+        gender: editGender,
+        dateOfBirth: editDateOfBirth.trim(),
+        phone: editPhone.trim(),
+        cccd: editCccd.trim(),
+        placeOfBirth: editPlaceOfBirth.trim(),
+        hometown: editHometown.trim(),
+        permanentAddress: editPermanentAddress.trim(),
+        note: editNote.trim(),
+        updatedAt: serverTimestamp(),
+      };
+
+      await setDoc(doc(db, 'classMembers', editingMember.id), updatedFields, { merge: true });
+
+      if (editingMember.userId && !editingMember.userId.startsWith('sv_')) {
+        try {
+          await updateDoc(doc(db, 'users', editingMember.userId), updatedFields);
+        } catch (uErr) {
+          console.warn('Không thể cập nhật users doc:', uErr);
+        }
+      }
+
+      setMembers((prev) =>
+        prev.map((item) =>
+          item.id === editingMember.id
+            ? {
+                ...item,
+                ...updatedFields,
+                user: item.user ? { ...item.user, ...updatedFields } : item.user,
+              }
+            : item
+        )
+      );
+
+      toast.success('Đã cập nhật thông tin sinh viên!');
+      setEditingMember(null);
+    } catch (err: any) {
+      toast.error(err.message || 'Lỗi khi cập nhật thông tin sinh viên');
+    } finally {
+      setSavingMember(false);
+    }
+  };
 
   const handleRemoveMember = async (userId: string, name: string) => {
     if (!confirm('Bạn có chắc muốn xoá học viên ' + name + ' khỏi lớp này?')) return;
@@ -625,13 +709,24 @@ export default function ClassDetailPage() {
                         {formatDate(m.joinedAt, 'dd/MM/yyyy')}
                       </td>
                       <td className="px-3 py-3.5 text-right">
-                        <button
-                          onClick={() => handleRemoveMember(m.userId, m.fullName || m.user?.fullName || '')}
-                          className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          title="Xoá khỏi lớp"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditMember(m)}
+                            className="p-1.5 rounded-xl text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                            title="Chỉnh sửa thông tin sinh viên"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(m.userId, m.fullName || m.user?.fullName || '')}
+                            className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            title="Xoá khỏi lớp"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -999,6 +1094,155 @@ export default function ClassDetailPage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* MODAL CHỈNH SỬA THÔNG TIN SINH VIÊN TRONG LỚP */}
+      {editingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in-50">
+          <div className="w-full max-w-xl bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-bold text-slate-900">Chỉnh sửa thông tin sinh viên</h3>
+              <button
+                type="button"
+                onClick={() => setEditingMember(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditMember} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Mã sinh viên *</label>
+                  <input
+                    type="text"
+                    value={editStudentCode}
+                    onChange={(e) => setEditStudentCode(e.target.value.toUpperCase())}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-mono font-bold uppercase focus:bg-white focus:border-indigo-600 outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Họ và tên *</label>
+                  <input
+                    type="text"
+                    value={editFullName}
+                    onChange={(e) => setEditFullName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-semibold focus:bg-white focus:border-indigo-600 outline-none"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Giới tính</label>
+                  <select
+                    value={editGender}
+                    onChange={(e) => setEditGender(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-medium outline-none"
+                  >
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Ngày sinh</label>
+                  <input
+                    type="text"
+                    value={editDateOfBirth}
+                    onChange={(e) => setEditDateOfBirth(e.target.value)}
+                    placeholder="YYYY-MM-DD hoặc DD/MM/YYYY"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-indigo-600 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Số điện thoại</label>
+                  <input
+                    type="text"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-mono focus:bg-white focus:border-indigo-600 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Số CCCD</label>
+                  <input
+                    type="text"
+                    value={editCccd}
+                    onChange={(e) => setEditCccd(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl font-mono focus:bg-white focus:border-indigo-600 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Quê quán</label>
+                  <input
+                    type="text"
+                    value={editHometown}
+                    onChange={(e) => setEditHometown(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-indigo-600 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nơi sinh</label>
+                  <input
+                    type="text"
+                    value={editPlaceOfBirth}
+                    onChange={(e) => setEditPlaceOfBirth(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-indigo-600 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Hộ khẩu thường trú</label>
+                  <input
+                    type="text"
+                    value={editPermanentAddress}
+                    onChange={(e) => setEditPermanentAddress(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-indigo-600 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Ghi chú</label>
+                <textarea
+                  rows={2}
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="Ghi chú thêm về sinh viên..."
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl focus:bg-white focus:border-indigo-600 outline-none resize-none"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  disabled={savingMember}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingMember}
+                  className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {savingMember && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Lưu thay đổi</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
